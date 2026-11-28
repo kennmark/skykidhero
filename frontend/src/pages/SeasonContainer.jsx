@@ -3,8 +3,9 @@ import { lazy, Suspense } from "react";
 import { Spinner } from "@material-tailwind/react";
 import { allSeasons } from "../data/seasons";
 import { SeasonalSpiritsProvider } from "../contexts/SeasonalSpiritsContext";
+import SeasonCmsBanner from "../components/SeasonCmsBanner";
 
-// Centralized registry of your 30 season page components
+// Centralized registry of your 31 Season page components
 const seasonComponents = {
   "s1-gratitude": lazy(() => import("./SeasonsPages/S1GratitudePage")),
   "s2-lightseeker": lazy(() => import("./SeasonsPages/S2LightSeekerPage")),
@@ -70,9 +71,10 @@ const SeasonContainer = () => {
       }
     >
       <SeasonalSpiritsProvider
-        key={seasonMetadata?.id ?? seasonSlug}
+        key={seasonMetadata?.number ?? seasonMetadata?.id ?? seasonSlug}
         season={seasonMetadata}
       >
+        <SeasonCmsBanner />
         <TargetSeason />
       </SeasonalSpiritsProvider>
     </Suspense>

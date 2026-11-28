@@ -16,7 +16,7 @@ import {
 import { fileTypeFromBuffer } from "file-type";
 import {
   deleteImageFromCloudinary,
-  uploadMapMediaToCloudinary,
+  uploadSeasonMediaToCloudinary,
 } from "../../services/cloudinary.service.js";
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
@@ -61,6 +61,20 @@ async function validateSeasonImageBuffer(file) {
   return detectedType;
 }
 
+async function safelyDeleteSeasonCloudinaryImage(publicId) {
+  if (!publicId) return;
+
+  try {
+    await deleteImageFromCloudinary(publicId);
+  } catch (error) {
+    // A Cloudinary cleanup failure should not undo a successful DB update.
+    console.error(
+      `Failed to delete Season image ${publicId} from Cloudinary:`,
+      error.message,
+    );
+  }
+}
+
 export async function uploadSeasonMediaService(
   id,
   mediaType,
@@ -75,86 +89,56 @@ export async function uploadSeasonMediaService(
     );
   }
 
-  await validateSeasonImageBuffer(file);
-
-  if (
-    mediaType !== "banner" &&
-    mediaType !== "icon"
-  ) {
+  if (mediaType !== "banner" && mediaType !== "icon") {
     throw new AppError(
       400,
       "Invalid Season media type.",
     );
   }
 
-  const folder =
-    `skykidhero/seasons/${season.slug}/${mediaType}`;
+  await validateSeasonImageBuffer(file);
 
-  /*
-   * IMPORTANT:
-   *
-   * Use the same existing Cloudinary upload helper
-   * used by your Spirit/Winged Light media services.
-   *
-   * It should return:
-   * {
-   *   secure_url,
-   *   public_id
-   * }
-   */
-
-  const uploaded =
-    await uploadMapMediaToCloudinary(
+  const uploadedImage =
+    await uploadSeasonMediaToCloudinary(
       file.buffer,
-      folder,
+      {
+        seasonSlug: season.slug,
+        slot: mediaType,
+      },
     );
 
-  const updateData =
-    mediaType === "banner"
-      ? {
-          image: uploaded.secure_url,
-          imagePublicId: uploaded.public_id,
-        }
-      : {
-          iconImage: uploaded.secure_url,
-          iconImagePublicId:
-            uploaded.public_id,
-        };
+  const isBanner = mediaType === "banner";
+  const urlField = isBanner ? "image" : "iconImage";
+  const publicIdField = isBanner
+    ? "imagePublicId"
+    : "iconImagePublicId";
 
-  const oldPublicId =
-    mediaType === "banner"
-      ? season.imagePublicId
-      : season.iconImagePublicId;
+  const oldPublicId = season[publicIdField];
+
+  let updatedSeason;
 
   try {
-    const updated =
-      await updateSeason(
-        id,
-        updateData,
-      );
-
-    /*
-     * Delete the previous asset only
-     * after the DB has been updated.
-     */
-    if (oldPublicId) {
-      await deleteImageFromCloudinary(
-        oldPublicId,
-      );
-    }
-
-    return updated;
-  } catch (err) {
-    /*
-     * Prevent orphaned new assets when
-     * the database update fails.
-     */
-    await deleteImageFromCloudinary(
-      uploaded.public_id,
+    updatedSeason = await updateSeason(
+      id,
+      {
+        [urlField]: uploadedImage.url,
+        [publicIdField]: uploadedImage.publicId,
+      },
     );
-
-    throw err;
+  } catch (error) {
+    // Remove the new upload if the database update did not succeed.
+    await safelyDeleteSeasonCloudinaryImage(
+      uploadedImage.publicId,
+    );
+    throw error;
   }
+
+  // Remove the previous asset only after the DB points to the new one.
+  if (oldPublicId && oldPublicId !== uploadedImage.publicId) {
+    await safelyDeleteSeasonCloudinaryImage(oldPublicId);
+  }
+
+  return updatedSeason;
 }
 
 export async function removeSeasonMediaService(
@@ -170,47 +154,37 @@ export async function removeSeasonMediaService(
     );
   }
 
-  if (
-    mediaType !== "banner" &&
-    mediaType !== "icon"
-  ) {
+  if (mediaType !== "banner" && mediaType !== "icon") {
     throw new AppError(
       400,
       "Invalid Season media type.",
     );
   }
 
-  const publicId =
-    mediaType === "banner"
-      ? season.imagePublicId
-      : season.iconImagePublicId;
+  const isBanner = mediaType === "banner";
+  const urlField = isBanner ? "image" : "iconImage";
+  const publicIdField = isBanner
+    ? "imagePublicId"
+    : "iconImagePublicId";
 
-  if (!publicId) {
+  const oldPublicId = season[publicIdField];
+
+  if (!season[urlField] && !oldPublicId) {
     return season;
   }
 
-  const updateData =
-    mediaType === "banner"
-      ? {
-          image: null,
-          imagePublicId: null,
-        }
-      : {
-          iconImage: null,
-          iconImagePublicId: null,
-        };
-
-  const updated =
-    await updateSeason(
-      id,
-      updateData,
-    );
-
-  await deleteCloudinaryAsset(
-    publicId,
+  // Clear the database reference first so the UI reflects the removal.
+  const updatedSeason = await updateSeason(
+    id,
+    {
+      [urlField]: null,
+      [publicIdField]: null,
+    },
   );
 
-  return updated;
+  await safelyDeleteSeasonCloudinaryImage(oldPublicId);
+
+  return updatedSeason;
 }
 
 export async function getPublishedSeasonsService() {

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useSeasonalSpirits } from '../../contexts/SeasonalSpiritsContext'
+import { mergeSeasonDisplayMetadata } from '../../utils/seasonMetadataAdapter'
 import MapTabHeaderContainer from '../components/MapTabHeaderContainer'
 import {
   Tabs,
@@ -26,20 +27,38 @@ const S31PearlPage = () => {
   const [activeTab, setActiveTab] = useState('info')
   const {
     id,
-    name,
-    time_duration,
+    name: legacyName,
+    time_duration: legacyTimeDuration,
     spirit_num,
     ms_num,
     wl_num,
-    icon_route,
-    quick_info,
+    icon_route: legacyIconRoute,
+    quick_info: legacyQuickInfo,
     season_spirits,
     winged_lights,
     map_shrines,
     season_type,
   } = seasons2026[3]
 
-  const { seasonSpirits: resolvedSeasonSpirits } = useSeasonalSpirits()
+  const {
+    seasonSpirits: resolvedSeasonSpirits,
+    seasonMetadata,
+  } = useSeasonalSpirits()
+
+  const {
+    name,
+    time_duration,
+    icon_route,
+    quick_info,
+  } = mergeSeasonDisplayMetadata(
+    {
+      name: legacyName,
+      time_duration: legacyTimeDuration,
+      icon_route: legacyIconRoute,
+      quick_info: legacyQuickInfo,
+    },
+    seasonMetadata,
+  )
   const displaySeasonSpirits =
     resolvedSeasonSpirits.length > 0
       ? resolvedSeasonSpirits
@@ -105,16 +124,18 @@ const S31PearlPage = () => {
             <TabPanel key={activeTab} value={activeTab}>
               {activeTab === 'info' && (
                 <div className="text-gray-100 pb-5">
-                  <LazyLoadImage
-                    src={Banner}
-                    alt={name}
-                    title={name}
-                    placeholderSrc={
-                      <Spinner className="h-10 w-10 text-gray-900/50" />
-                    }
-                    effect="blur"
-                    className="rounded-xl"
-                  />
+                  {!seasonMetadata?.image ? (
+                    <LazyLoadImage
+                      src={Banner}
+                      alt={name}
+                      title={name}
+                      placeholderSrc={
+                        <Spinner className="h-10 w-10 text-gray-900/50" />
+                      }
+                      effect="blur"
+                      className="rounded-xl"
+                    />
+                  ) : null}
                   <Typography>
                     {quick_info}{' '}
                     {time_duration === dateToday

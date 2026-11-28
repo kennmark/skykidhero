@@ -120,6 +120,31 @@ export function uploadMapMediaToCloudinary(
   );
 }
 
+export function uploadSeasonMediaToCloudinary(
+  fileBuffer,
+  {
+    seasonSlug,
+    slot,
+  }
+) {
+  const safeSlug =
+    normalizeFolderPart(seasonSlug);
+
+  const safeSlot =
+    normalizeFolderPart(slot);
+
+  const folder = [
+    "skykidhero/seasons",
+    safeSlug,
+    safeSlot,
+  ].join("/");
+
+  return uploadImageToCloudinary(
+    fileBuffer,
+    folder
+  );
+}
+
 export function uploadSpiritMediaToCloudinary(
   fileBuffer,
   {

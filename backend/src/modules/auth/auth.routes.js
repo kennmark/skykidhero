@@ -1,5 +1,5 @@
 import {Router} from "express"
-import {loginController, meController} from "./auth.controller.js"
+import {loginController, meController, refreshController} from "./auth.controller.js"
 import { validate } from "../../middleware/validate.middleware.js"
 import { loginSchema } from "./auth.validation.js"
 import { authenticate } from "../../middleware/authenticate.middleware.js";
@@ -13,6 +13,8 @@ router.post(
   validate(loginSchema),
   loginController
 )
+
+router.post("/refresh", refreshController);
 
 router.get(
   "/me",

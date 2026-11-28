@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useSeasonalSpirits } from '../../contexts/SeasonalSpiritsContext'
+import { mergeSeasonDisplayMetadata } from '../../utils/seasonMetadataAdapter'
 import MapTabHeaderContainer from '../components/MapTabHeaderContainer'
 import {
   Tabs,
@@ -23,19 +24,37 @@ const S19RevivalPage = () => {
   const [activeTab, setActiveTab] = useState('info')
   const {
     id,
-    name,
-    time_duration,
+    name: legacyName,
+    time_duration: legacyTimeDuration,
     spirit_num,
     ms_num,
     wl_num,
-    icon_route,
-    quick_info,
+    icon_route: legacyIconRoute,
+    quick_info: legacyQuickInfo,
     season_spirits,
     winged_lights,
     map_shrines,
   } = seasons2023[3]
 
-  const { seasonSpirits: resolvedSeasonSpirits } = useSeasonalSpirits()
+  const {
+    seasonSpirits: resolvedSeasonSpirits,
+    seasonMetadata,
+  } = useSeasonalSpirits()
+
+  const {
+    name,
+    time_duration,
+    icon_route,
+    quick_info,
+  } = mergeSeasonDisplayMetadata(
+    {
+      name: legacyName,
+      time_duration: legacyTimeDuration,
+      icon_route: legacyIconRoute,
+      quick_info: legacyQuickInfo,
+    },
+    seasonMetadata,
+  )
   const displaySeasonSpirits =
     resolvedSeasonSpirits.length > 0
       ? resolvedSeasonSpirits

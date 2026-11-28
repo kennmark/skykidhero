@@ -20,6 +20,14 @@ router.get(
   getPublishedSeasonsController,
 );
 
+// Preferred public route used by the Step 10 frontend.
+router.get(
+  "/by-number/:number",
+  validate(seasonNumberParamSchema, "params"),
+  getPublishedSeasonByNumberController,
+);
+
+// Keep the existing route for backward compatibility.
 router.get(
   "/number/:number",
   validate(seasonNumberParamSchema, "params"),
