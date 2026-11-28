@@ -199,38 +199,40 @@ async function main() {
       return;
     }
 
-    const result = await prisma.$transaction(async (tx) => {
-      let created = 0;
-      let updated = 0;
-      let unchanged = 0;
+    // Apply only the required row writes directly. Avoid Prisma interactive
+    // transactions here: when this script runs against a pooled Neon
+    // connection, a callback-scoped transaction can become unavailable and
+    // produce "Transaction not found" errors. Each create/update is atomic
+    // on its own, and this import is safe to rerun if execution is interrupted.
+    let created = 0;
+    let updated = 0;
+    let unchanged = 0;
 
-      for (const item of plan) {
-        if (item.action === "CREATE") {
-          await tx.season.create({
-            data: {
-              ...item.incoming,
-              published: true,
-            },
-          });
-          created += 1;
-          continue;
-        }
-
-        if (item.action === "UPDATE") {
-          await tx.season.update({
-            where: { id: item.existing.id },
-            data: item.changes,
-          });
-          updated += 1;
-          continue;
-        }
-
-        unchanged += 1;
+    for (const item of plan) {
+      if (item.action === "CREATE") {
+        await prisma.season.create({
+          data: {
+            ...item.incoming,
+            published: true,
+          },
+        });
+        created += 1;
+        continue;
       }
 
-      return { created, updated, unchanged };
-    });
+      if (item.action === "UPDATE") {
+        await prisma.season.update({
+          where: { id: item.existing.id },
+          data: item.changes,
+        });
+        updated += 1;
+        continue;
+      }
 
+      unchanged += 1;
+    }
+
+    const result = { created, updated, unchanged };
     console.log("Season master data import completed:", result);
     console.log(
       "Existing publication state, deletedAt, media fields, intro, startDate, and endDate were preserved.",
